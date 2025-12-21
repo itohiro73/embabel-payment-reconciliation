@@ -2,6 +2,9 @@ spring:
   application:
     name: payment-reconciliation-backend
 
+  main:
+    allow-bean-definition-overriding: true
+
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:reconciliation}
     username: ${POSTGRES_USER:postgres}
@@ -25,14 +28,19 @@ spring:
 server:
   port: 8080
 
+# OpenAI Configuration
+openai:
+  api-key: ${OPENAI_API_KEY}
+
 # Embabel Configuration
 embabel:
-  agent:
-    default-model: gpt-4
-    temperature: 0.7
-    max-tokens: 2000
+  models:
+    default-llm: gpt-5
 
 logging:
   level:
     com.example.reconciliation: DEBUG
-    com.embabel: INFO
+    com.embabel: DEBUG
+    org.springframework.ai: DEBUG
+    com.embabel.common: DEBUG
+    com.embabel.agent: DEBUG

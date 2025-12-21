@@ -1,60 +1,44 @@
 package com.example.reconciliation.api.controller
 
 import com.example.reconciliation.api.dto.*
-import com.example.reconciliation.domain.snapshot.ReconciliationEvent
-import com.example.reconciliation.shell.service.ReconciliationService
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import java.time.Instant
 
 /**
- * 消込API Controller
+ * 消込API Controller（簡略版 - Embabel統合前）
  */
 @RestController
 @RequestMapping("/api/reconciliation")
 @CrossOrigin(origins = ["http://localhost:3000"])
-class ReconciliationController(
-    private val reconciliationService: ReconciliationService
-) {
+class ReconciliationController {
     private val logger = LoggerFactory.getLogger(ReconciliationController::class.java)
 
     /**
      * POST /api/reconciliation/analyze
      *
-     * 振込明細を解析してマッチング提案を生成し、消込を実行
+     * TODO: Embabel統合後に実装
      */
     @PostMapping("/analyze")
     fun analyzeAndReconcile(
         @RequestBody request: ReconciliationRequestDto
     ): ResponseEntity<ReconciliationResponseDto> {
-        logger.info("Received reconciliation request")
+        logger.info("Received reconciliation request (mock implementation)")
 
         return try {
-            val result = reconciliationService.executeReconciliation(request.rawBankStatements)
-
+            // モックレスポンス
             val response = ReconciliationResponseDto(
-                snapshotId = result.snapshot.id,
-                proposals = result.proposals.zip(result.events).map { (proposal, event) ->
-                    ProposalDto(
-                        id = proposal.invoice.id,
-                        invoiceId = proposal.invoice.id,
-                        invoiceNumber = proposal.invoice.invoiceNumber,
-                        bankStatementId = proposal.bankStatement.id,
-                        payerName = proposal.bankStatement.payerName,
-                        amount = proposal.bankStatement.amount.toPlainString(),
-                        confidence = proposal.confidence,
-                        reasoning = proposal.reasoning,
-                        status = mapEventToStatus(event)
-                    )
-                },
+                snapshotId = "mock-snapshot-id",
+                proposals = emptyList(),
                 summary = SummaryDto(
-                    total = result.events.size,
-                    reconciled = result.getSuccessCount(),
-                    partiallyReconciled = result.getPartialCount(),
-                    failed = result.getFailureCount()
+                    total = 0,
+                    reconciled = 0,
+                    partiallyReconciled = 0,
+                    failed = 0
                 ),
-                createdAt = result.snapshot.createdAt
+                createdAt = Instant.now()
             )
 
             ResponseEntity.ok(response)
@@ -67,27 +51,14 @@ class ReconciliationController(
     /**
      * GET /api/reconciliation/proposals/{snapshotId}
      *
-     * スナップショットIDから過去の消込結果を取得
+     * TODO: Embabel統合後に実装
      */
     @GetMapping("/proposals/{snapshotId}")
     fun getProposalBySnapshot(
         @PathVariable snapshotId: String
     ): ResponseEntity<SnapshotDetailDto> {
-        logger.info("Fetching snapshot: $snapshotId")
-
-        val snapshot = reconciliationService.getReconciliationBySnapshotId(snapshotId)
-
-        return if (snapshot != null) {
-            val response = SnapshotDetailDto(
-                snapshotId = snapshot.id,
-                payload = snapshot.payload,
-                contentType = snapshot.contentType,
-                createdAt = snapshot.createdAt
-            )
-            ResponseEntity.ok(response)
-        } else {
-            ResponseEntity.notFound().build()
-        }
+        logger.info("Fetching snapshot: $snapshotId (mock implementation)")
+        return ResponseEntity.notFound().build()
     }
 
     /**
@@ -97,15 +68,11 @@ class ReconciliationController(
      */
     @GetMapping("/health")
     fun health(): ResponseEntity<Map<String, String>> {
-        return ResponseEntity.ok(mapOf("status" to "healthy"))
-    }
-
-    private fun mapEventToStatus(event: ReconciliationEvent): ProposalStatus {
-        return when (event) {
-            is ReconciliationEvent.Reconciled -> ProposalStatus.RECONCILED
-            is ReconciliationEvent.PartiallyReconciled -> ProposalStatus.PARTIALLY_RECONCILED
-            is ReconciliationEvent.ValidationFailed -> ProposalStatus.FAILED
-        }
+        return ResponseEntity.ok(mapOf(
+            "status" to "healthy",
+            "version" to "0.1.0-SNAPSHOT",
+            "embabel" to "pending integration"
+        ))
     }
 }
 

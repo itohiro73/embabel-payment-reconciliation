@@ -3,9 +3,9 @@ spring:
     name: payment-reconciliation-backend
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/reconciliation
-    username: postgres
-    password: postgres
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:reconciliation}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
 
   jpa:

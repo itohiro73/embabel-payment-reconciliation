@@ -9,7 +9,23 @@
 
 ## データベースのセットアップ
 
-### PostgreSQLデータベースの作成
+### 方法1: Docker Compose を使用（推奨）
+
+最も簡単な方法です。Dockerがインストールされている場合はこちらを推奨します。
+
+```bash
+# PostgreSQLコンテナを起動
+docker-compose up -d
+
+# 起動確認
+docker-compose ps
+```
+
+詳細は [DOCKER.md](./DOCKER.md) を参照してください。
+
+### 方法2: ローカルPostgreSQLを使用
+
+既にPostgreSQLがインストールされている場合:
 
 ```bash
 # PostgreSQLに接続
@@ -17,8 +33,6 @@ psql -U postgres
 
 # データベース作成
 CREATE DATABASE reconciliation;
-CREATE USER reconciliation_user WITH PASSWORD 'password';
-GRANT ALL PRIVILEGES ON DATABASE reconciliation TO reconciliation_user;
 
 # 接続確認
 \c reconciliation
@@ -28,6 +42,15 @@ GRANT ALL PRIVILEGES ON DATABASE reconciliation TO reconciliation_user;
 ### 環境変数の設定（オプション）
 
 `backend/src/main/resources/application.yml` のデータベース接続情報を必要に応じて変更してください。
+
+または、`.env`ファイルを作成：
+
+```bash
+# .env.exampleをコピー
+cp .env.example .env
+
+# .envを編集してOPENAI_API_KEYなどを設定
+```
 
 ## バックエンドのセットアップ
 

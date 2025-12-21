@@ -110,11 +110,27 @@ frontend/
 
 ### クイックスタート
 
-#### 1. データベース準備
+#### 1. データベース準備（Docker - 自動ポート検出）
 
+```bash
+# スクリプトに実行権限を付与（初回のみ）
+chmod +x start-db.sh stop-db.sh
+
+# PostgreSQLを起動（空いているポートを自動検出）
+./start-db.sh
+```
+
+スクリプトが自動的に：
+- 空いているポート（5432-5436）を検出
+- `.env`ファイルにポート設定を保存
+- PostgreSQLを起動して接続情報を表示
+
+または、ローカルPostgreSQLを使用:
 ```bash
 createdb reconciliation
 ```
+
+詳細は [DOCKER.md](./DOCKER.md) を参照。
 
 #### 2. バックエンド起動
 

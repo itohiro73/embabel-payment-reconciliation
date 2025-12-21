@@ -18,6 +18,12 @@ logs/
 .env.local
 .env.*.local
 
+# Docker
+docker-compose.override.yml
+
+# Scripts generated files
+backend/.env
+
 # Build artifacts
 dist/
 build/

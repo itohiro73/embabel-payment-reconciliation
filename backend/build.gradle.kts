@@ -37,8 +37,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor:1.9.0")
 
     // Embabel Agent Framework
-    // TODO: Embabelの統合は後ほど実施（まず基本機能を動作確認）
-    // implementation("com.embabel.agent:embabel-agent-starter:0.3.0")
+    implementation("com.embabel.agent:embabel-agent-starter:0.3.0")
 
     // Database
     implementation("org.postgresql:postgresql")

@@ -1,13 +1,16 @@
 package com.example.reconciliation.shell.service
 
 import com.example.reconciliation.core.ReconciliationCore
+import com.example.reconciliation.domain.model.BankStatement
 import com.example.reconciliation.domain.snapshot.ReconciliationEvent
 import com.example.reconciliation.domain.snapshot.ReconciliationSnapshot
 import com.example.reconciliation.domain.snapshot.ValidationFailureReason
+import com.example.reconciliation.edge.agent.BankStatementParserAgent
 import com.example.reconciliation.edge.matcher.SimpleReconciliationMatcher
 import com.example.reconciliation.shell.effect.EffectExecutor
 import com.example.reconciliation.shell.snapshot.SnapshotManager
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -16,10 +19,11 @@ import java.time.Instant
  * 消込サービス（Shell層）
  *
  * Phase 1: ルールベースマッチャーを使用
- * Phase 2以降: Embabel Agentに置き換え
+ * Phase 2: Session 2.1 - パース処理のみEmbabel Agentに移行
+ * Phase 2: Session 2.2 - 完全なEmbabel Agent統合
  *
  * 責務:
- * - Edge層（Matcher）の呼び出し
+ * - Edge層（Matcher/Agent）の呼び出し
  * - Core層（純粋関数）による検証
  * - スナップショット管理
  * - イベント永続化
@@ -31,6 +35,10 @@ class ReconciliationService(
     private val snapshotManager: SnapshotManager,
     private val effectExecutor: EffectExecutor
 ) {
+    // Embabel BankStatementParserAgentを注入
+    @Autowired(required = false)
+    private var parserAgent: BankStatementParserAgent? = null
+
     private val logger = LoggerFactory.getLogger(ReconciliationService::class.java)
 
     /**
@@ -109,8 +117,16 @@ class ReconciliationService(
 
         return try {
             // === Edge層（非決定的処理） ===
-            // 1. 明細パース
-            val bankStatement = matcher.parseBankStatement(text)
+            // 1. 明細パース（Phase 2.1: Embabel Agentに移行）
+            val bankStatement = if (parserAgent != null) {
+                // Embabel Agentを使用してパース
+                logger.debug("Using Embabel Agent to parse bank statement")
+                parserAgent!!.parseBankStatement(text)
+            } else {
+                // フォールバック: ルールベースパーサー
+                logger.warn("BankStatementParserAgent not available, using SimpleReconciliationMatcher")
+                matcher.parseBankStatement(text)
+            }
             logger.debug("パース成功: {}, ¥{}", bankStatement.payerName, bankStatement.amount)
 
             // 2. 顧客検索

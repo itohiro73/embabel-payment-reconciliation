@@ -37,8 +37,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor:1.9.0")
 
-    // Embabel Agent Framework with OpenAI provider (requires Java 21)
-    implementation("com.embabel.agent:embabel-agent-starter-openai:0.3.0")
+    // Embabel Agent Framework with Anthropic provider (requires Java 21)
+    implementation("com.embabel.agent:embabel-agent-starter-anthropic:0.3.0")
 
     // Database
     implementation("org.postgresql:postgresql")
@@ -73,7 +73,7 @@ tasks.withType<Test> {
 
 // Load environment variables from .env file
 tasks.withType<org.springframework.boot.gradle.tasks.run.BootRun> {
-    val envFile = file("../.env")
+    val envFile = file(".env")
     if (envFile.exists()) {
         envFile.readLines().forEach { line ->
             if (line.isNotBlank() && !line.startsWith("#")) {

@@ -28,14 +28,19 @@ spring:
 server:
   port: 8080
 
-# OpenAI Configuration
-openai:
-  api-key: ${OPENAI_API_KEY}
+# Anthropic Configuration
+anthropic:
+  api-key: ${ANTHROPIC_API_KEY}
 
 # Embabel Configuration
 embabel:
   models:
-    default-llm: gpt-5
+    default-llm: claude-sonnet-4-5
+  agent:
+    platform:
+      scanning:
+        bean: true
+        annotation: true
 
 logging:
   level:

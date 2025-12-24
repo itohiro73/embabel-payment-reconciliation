@@ -41,6 +41,10 @@ embabel:
       scanning:
         bean: true
         annotation: true
+        packages:
+          - com.example.reconciliation.edge.agent
+          - com.embabel.agent
+          - com.embabel.example
 
 logging:
   level:

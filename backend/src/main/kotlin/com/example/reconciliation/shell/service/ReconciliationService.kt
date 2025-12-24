@@ -39,6 +39,10 @@ class ReconciliationService(
     @Autowired(required = false)
     private var parserAgent: BankStatementParserAgent? = null
 
+    // Embabel ReconciliationAgentを注入（Phase 2.2.3）
+    @Autowired(required = false)
+    private var reconciliationAgent: com.example.reconciliation.edge.agent.ReconciliationAgent? = null
+
     private val logger = LoggerFactory.getLogger(ReconciliationService::class.java)
 
     /**
@@ -100,8 +104,9 @@ class ReconciliationService(
      * 1つの銀行明細を処理
      *
      * 処理優先度:
-     * 1. BankStatementParserAgent + Matcher（Phase 2.1）- パースのみAgent
-     * 2. SimpleReconciliationMatcher（Phase 1）- ルールベース
+     * 1. ReconciliationAgent（Phase 2.2.3）- 全処理をAgentで実行
+     * 2. BankStatementParserAgent + Matcher（Phase 2.1）- パースのみAgent
+     * 3. SimpleReconciliationMatcher（Phase 1）- ルールベース
      *
      * @param text 明細テキスト
      * @param snapshotId スナップショットID
@@ -116,6 +121,12 @@ class ReconciliationService(
         logger.debug("明細 {} を処理中: {}", lineNumber, text)
 
         return try {
+            // Phase 2.2.3: ReconciliationAgent (全処理をAgentで実行)
+            if (reconciliationAgent != null) {
+                logger.info("Using ReconciliationAgent with sequential actions (Phase 2.2.3-A)")
+                return processWithReconciliationAgent(text, snapshotId, lineNumber)
+            }
+
             // Phase 2.1: BankStatementParserAgent + Matcher
             if (parserAgent != null) {
                 logger.info("Using BankStatementParserAgent (Phase 2.1)")
@@ -143,6 +154,58 @@ class ReconciliationService(
                 details = "処理エラー: ${e.message}"
             )
         }
+    }
+
+    /**
+     * ReconciliationAgent（Phase 2.2.3-A）を使用した処理
+     *
+     * 全4つのActionを段階的に呼び出し:
+     * 1. parseBankStatement - 明細パース
+     * 2. findMatchingCustomer - 顧客検索
+     * 3. findCandidateInvoices - 候補絞り込み
+     * 4. generateMatchProposal - 提案生成
+     */
+    private fun processWithReconciliationAgent(
+        text: String,
+        snapshotId: String,
+        lineNumber: Int
+    ): ReconciliationEvent {
+        // Action 1: 明細パース
+        val bankStatement = reconciliationAgent!!.parseBankStatement(text)
+        logger.debug("Action 1 完了: payerName={}, amount={}", bankStatement.payerName, bankStatement.amount)
+
+        // Action 2: 顧客検索
+        val customer = reconciliationAgent!!.findMatchingCustomer(bankStatement.payerName)
+        logger.debug("Action 2 完了: customer={}", customer?.name ?: "見つからず")
+
+        // Action 3: 候補請求書の絞り込み
+        val candidates = reconciliationAgent!!.findCandidateInvoices(bankStatement, customer)
+        logger.debug("Action 3 完了: {} 件の候補", candidates.size)
+
+        // Action 4: マッチング提案生成
+        val proposal = reconciliationAgent!!.generateMatchProposal(bankStatement, customer, candidates)
+        logger.debug("Action 4 完了: proposal={}", proposal?.invoice?.invoiceNumber ?: "null")
+
+        // 提案がない場合
+        if (proposal == null) {
+            return ReconciliationEvent.ValidationFailed(
+                invoiceId = "N/A",
+                bankStatementId = bankStatement.id,
+                reason = ValidationFailureReason.INSUFFICIENT_INFORMATION,
+                details = "ReconciliationAgent could not generate a match proposal"
+            )
+        }
+
+        // === Core層（決定論的検証） ===
+        val reconciledAt = Instant.now()
+        val event = ReconciliationCore.calculateReconciliation(
+            proposal = proposal,
+            snapshotId = snapshotId,
+            reconciledAt = reconciledAt
+        )
+
+        logger.info("明細 {} 処理完了 (Phase 2.2.3-A): {}", lineNumber, event::class.simpleName)
+        return event
     }
 
     /**

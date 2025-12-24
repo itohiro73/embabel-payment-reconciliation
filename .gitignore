@@ -31,3 +31,6 @@ target/
 
 # Dependencies
 node_modules/
+
+# Blog
+blog/

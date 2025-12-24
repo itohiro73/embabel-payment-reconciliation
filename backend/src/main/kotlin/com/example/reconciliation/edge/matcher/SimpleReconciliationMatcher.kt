@@ -33,8 +33,8 @@ class SimpleReconciliationMatcher(
      * 銀行明細テキストをパース
      *
      * フォーマット例:
-     * - "2024-01-15 100000 株式会社ログラス"
-     * - "2024/01/15 100,000 カ)ログラス 請求書#2024-0001"
+     * - "2024-01-15 100000 株式会社XYZカンパニー"
+     * - "2024/01/15 100,000 カ)XYZカンパニー 請求書#2024-0001"
      */
     fun parseBankStatement(text: String): BankStatement {
         logger.debug("Parsing bank statement: {}", text)

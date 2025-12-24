@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * 顧客エンティティ
  *
  * aliases: LLMマッチング用の顧客名バリエーション
- * 例: "株式会社ログラス", "ログラス", "Loglass", "LOGLASS"
+ * 例: "株式会社XYZカンパニー", "XYZカンパニー", "XYZ Company", "XYZ COMPANY"
  */
 @Serializable
 data class Customer(

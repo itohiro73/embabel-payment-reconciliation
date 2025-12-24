@@ -1,15 +1,15 @@
 -- Sample customers
 INSERT INTO customers (id, name, email, phone) VALUES
-    ('CUST001', '株式会社ログラス', 'info@loglass.com', '03-1234-5678'),
+    ('CUST001', '株式会社XYZカンパニー', 'info@xyzcompany.com', '03-1234-5678'),
     ('CUST002', '株式会社テスト商事', 'contact@test-corp.jp', '03-9876-5432'),
     ('CUST003', 'アクメ株式会社', 'hello@acme.co.jp', '06-1111-2222');
 
 -- Sample customer aliases (for LLM matching)
 INSERT INTO customer_aliases (customer_id, alias) VALUES
-    ('CUST001', 'ログラス'),
-    ('CUST001', 'Loglass'),
-    ('CUST001', 'LOGLASS'),
-    ('CUST001', 'カ)ログラス'),
+    ('CUST001', 'XYZカンパニー'),
+    ('CUST001', 'XYZ Company'),
+    ('CUST001', 'XYZ COMPANY'),
+    ('CUST001', 'カ)XYZカンパニー'),
     ('CUST002', 'テスト商事'),
     ('CUST002', 'TEST CORP'),
     ('CUST002', 'カ)テストショウジ'),

@@ -34,3 +34,9 @@ node_modules/
 
 # Blog
 blog/
+
+# Gradle distribution files
+backend/gradle.zip
+backend/gradle-8.5/
+gradle.zip
+gradle-8.*/

@@ -225,14 +225,51 @@ class ReconciliationAgent(
     }
 
     /**
-     * Action 4: マッチング提案を生成（最終ゴール）
+     * GOAP用の統合Action: String → MatchProposal
+     *
+     * Phase 2.2.3-B GOAP実験用
+     * 入力が明細テキスト（String）のみの場合、GOAPが自動的にこのメソッドを選択
+     * 内部で全4ステップを実行:
+     * 1. parseBankStatement
+     * 2. findMatchingCustomer
+     * 3. findCandidateInvoices
+     * 4. generateMatchProposal
+     */
+    @AchievesGoal(description = "明細テキストから直接マッチング提案を生成（GOAP統合用）")
+    @Action(description = """
+        明細テキスト（String）を受け取り、内部で全処理を実行してMatchProposalを返す。
+        GOAP auto-chaining実験用の統合エンドポイント。
+    """)
+    fun reconcileFromText(statementText: String): MatchProposal? {
+        logger.debug("🎯 GOAP Integration: reconcileFromText called with: {}", statementText)
+
+        // Step 1: Parse
+        val bankStatement = parseBankStatement(statementText)
+        logger.debug("  → Parsed: {}, ¥{}", bankStatement.payerName, bankStatement.amount)
+
+        // Step 2: Find Customer
+        val customer = findMatchingCustomer(bankStatement.payerName)
+        logger.debug("  → Customer: {}", customer?.name ?: "not found")
+
+        // Step 3: Find Candidates
+        val candidates = findCandidateInvoices(bankStatement, customer)
+        logger.debug("  → Candidates: {} invoices", candidates.size)
+
+        // Step 4: Generate Proposal
+        val proposal = generateMatchProposal(bankStatement, customer, candidates)
+        logger.debug("  → Proposal: {}", proposal?.invoice?.invoiceNumber ?: "null")
+
+        return proposal
+    }
+
+    /**
+     * Action 4: マッチング提案を生成（段階的呼び出し用）
      *
      * LLMを使用して:
      * - 最適な請求書を選択
      * - 信頼度（confidence）を算出
      * - マッチング理由を説明
      */
-    @AchievesGoal(description = "銀行振込明細と請求書の最適なマッチング提案を生成")
     @Action(description = """
         銀行振込明細、顧客情報、請求書候補リストをもとに、最終的なマッチング提案を生成。
 

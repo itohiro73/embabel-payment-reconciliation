@@ -39,9 +39,13 @@ class ReconciliationService(
     @Autowired(required = false)
     private var parserAgent: BankStatementParserAgent? = null
 
-    // Embabel ReconciliationAgentを注入（Phase 2.2.3）
+    // Embabel ReconciliationAgentを注入（Phase 2.2.3-A）
     @Autowired(required = false)
     private var reconciliationAgent: com.example.reconciliation.edge.agent.ReconciliationAgent? = null
+
+    // Embabel AgentInvocationServiceを注入（Phase 2.2.3-B）
+    @Autowired(required = false)
+    private var agentInvocationService: AgentInvocationService? = null
 
     private val logger = LoggerFactory.getLogger(ReconciliationService::class.java)
 
@@ -104,9 +108,10 @@ class ReconciliationService(
      * 1つの銀行明細を処理
      *
      * 処理優先度:
-     * 1. ReconciliationAgent（Phase 2.2.3）- 全処理をAgentで実行
-     * 2. BankStatementParserAgent + Matcher（Phase 2.1）- パースのみAgent
-     * 3. SimpleReconciliationMatcher（Phase 1）- ルールベース
+     * 1. GOAP auto-chaining（Phase 2.2.3-B）- AgentInvocationによる自動Action連携
+     * 2. ReconciliationAgent（Phase 2.2.3-A）- 段階的Action呼び出し
+     * 3. BankStatementParserAgent + Matcher（Phase 2.1）- パースのみAgent
+     * 4. SimpleReconciliationMatcher（Phase 1）- ルールベース
      *
      * @param text 明細テキスト
      * @param snapshotId スナップショットID
@@ -121,7 +126,15 @@ class ReconciliationService(
         logger.debug("明細 {} を処理中: {}", lineNumber, text)
 
         return try {
-            // Phase 2.2.3: ReconciliationAgent (全処理をAgentで実行)
+            // Phase 2.2.3-B: GOAP auto-chaining (実験的)
+            // AgentInvocationを使い、入力（String）と出力型（MatchProposal）だけを指定
+            // Embabel GOAPが自動的に必要なAction chainを実行することを期待
+            if (agentInvocationService != null) {
+                logger.info("🔬 Attempting GOAP auto-chaining (Phase 2.2.3-B experimental)")
+                return processWithGoapAgent(text, snapshotId, lineNumber)
+            }
+
+            // Phase 2.2.3-A: ReconciliationAgent (段階的Action呼び出し)
             if (reconciliationAgent != null) {
                 logger.info("Using ReconciliationAgent with sequential actions (Phase 2.2.3-A)")
                 return processWithReconciliationAgent(text, snapshotId, lineNumber)
@@ -153,6 +166,55 @@ class ReconciliationService(
                 reason = ValidationFailureReason.INSUFFICIENT_INFORMATION,
                 details = "処理エラー: ${e.message}"
             )
+        }
+    }
+
+    /**
+     * GOAP auto-chaining（Phase 2.2.3-B 実験的）
+     *
+     * AgentInvocation経由でMatchProposalを要求するだけで、
+     * Embabel GOAPが自動的に必要なAction chainを実行することを期待:
+     * String → parseBankStatement → BankStatement
+     *        → findMatchingCustomer → Customer
+     *        → findCandidateInvoices → List<Invoice>
+     *        → generateMatchProposal → MatchProposal
+     *
+     * この実験により、GOAPの真の力（自動Action計画・実行）を検証
+     */
+    private fun processWithGoapAgent(
+        text: String,
+        snapshotId: String,
+        lineNumber: Int
+    ): ReconciliationEvent {
+        logger.info("🚀 GOAP Experiment: Requesting MatchProposal for text: {}", text)
+
+        try {
+            // GOAPに丸投げ: 入力（String）と出力型（MatchProposal）だけを指定
+            // Embabel GOAPが必要なActionを自動的に発見・実行することを期待
+            val proposal = agentInvocationService!!.invokeAgent(
+                input = text,
+                outputClass = com.example.reconciliation.domain.proposal.MatchProposal::class.java
+            )
+
+            logger.info("✅ GOAP Success: Received proposal for invoice {}", proposal.invoice.invoiceNumber)
+
+            // === Core層（決定論的検証） ===
+            val reconciledAt = Instant.now()
+            val event = ReconciliationCore.calculateReconciliation(
+                proposal = proposal,
+                snapshotId = snapshotId,
+                reconciledAt = reconciledAt
+            )
+
+            logger.info("明細 {} 処理完了 (Phase 2.2.3-B GOAP): {}", lineNumber, event::class.simpleName)
+            return event
+
+        } catch (e: Exception) {
+            logger.error("❌ GOAP Failed: {}", e.message, e)
+            logger.warn("Falling back to sequential actions (Phase 2.2.3-A)")
+
+            // GOAPが失敗した場合は、段階的呼び出しにフォールバック
+            return processWithReconciliationAgent(text, snapshotId, lineNumber)
         }
     }
 

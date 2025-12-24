@@ -17,14 +17,14 @@
 
 ---
 
-## 現在の実装状況 (2025-12-24)
+## 現在の実装状況 (2025-12-24 更新)
 
 ### ✅ 完了済み
 
 1. **環境構築**
    - Gradle 9.2.1 + Java 21
    - Embabel Agent Framework 0.3.0 統合
-   - OpenAI GPT-5 接続確認
+   - Anthropic Claude API (Claude Sonnet 4.5)
    - Docker PostgreSQL (ポート自動検出機能付き)
    - Next.js 16 フロントエンド
 
@@ -46,15 +46,33 @@
    - `EffectExecutor`: ReconciliationEventに基づく副作用実行
 
 5. **API層**
-   - `ReconciliationController` (現在はモック実装)
+   - `ReconciliationController` (完全実装)
    - CORS設定
    - DTO定義
 
-### ❌ 未実装
+6. **Phase 1: ルールベース実装** ✅
+   - `SimpleReconciliationMatcher` 完全実装
+   - 三層アーキテクチャ動作確認済み
+   - フロントエンドとの統合完了
 
-- **Edge層**: 非決定的処理を担当する層が完全に欠落
-- **ReconciliationService**: Edge/Shell/Coreを統合するサービス
-- 実際の消込ロジック（現在はモックレスポンスのみ）
+7. **Phase 2.1: BankStatementParserAgent** ✅
+   - `BankStatementParserAgent` 実装（Anthropic Claude使用）
+   - `ReconciliationService` 統合（Agentとルールベースのフォールバック）
+   - End-to-end テスト成功
+   - コードリファクタリング（処理フローの分離）
+
+### ⏭️ 次のステップ (Phase 2.2)
+
+**課題認識**:
+- Embabel Agent Framework 0.3.0のAPI仕様が公式ドキュメントと一部異なる
+- `OperationContext`パラメータを要求するAgentメソッドの直接呼び出しが困難
+- GOAPフレームワーク経由での呼び出し方法の調査が必要
+
+**必要な調査**:
+1. Embabel Agent公式ドキュメントの詳細レビュー
+2. embabel-agent-examplesリポジトリの実装パターン分析
+3. `OperationContext`を使用したAgent実装の正しいパターン
+4. 複数`@Action`メソッドのGOAP連携実装方法
 
 ---
 
@@ -696,4 +714,4 @@ Phase 3: Complete Embabel integration with production readiness
 ---
 
 **最終更新**: 2025-12-24
-**ステータス**: Phase 1 実装準備完了
+**ステータス**: Phase 2.1 完了、Phase 2.2 調査中

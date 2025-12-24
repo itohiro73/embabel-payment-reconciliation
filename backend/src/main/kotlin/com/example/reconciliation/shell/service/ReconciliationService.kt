@@ -35,7 +35,7 @@ class ReconciliationService(
     private val snapshotManager: SnapshotManager,
     private val effectExecutor: EffectExecutor
 ) {
-    // Embabel BankStatementParserAgentを注入
+    // Embabel BankStatementParserAgentを注入（Phase 2.1）
     @Autowired(required = false)
     private var parserAgent: BankStatementParserAgent? = null
 
@@ -99,9 +99,9 @@ class ReconciliationService(
     /**
      * 1つの銀行明細を処理
      *
-     * フロー:
-     * 1. Edge層（Matcher）: 明細パース、顧客検索、候補絞り込み、提案生成
-     * 2. Core層: 純粋関数による検証
+     * 処理優先度:
+     * 1. BankStatementParserAgent + Matcher（Phase 2.1）- パースのみAgent
+     * 2. SimpleReconciliationMatcher（Phase 1）- ルールベース
      *
      * @param text 明細テキスト
      * @param snapshotId スナップショットID
@@ -116,60 +116,15 @@ class ReconciliationService(
         logger.debug("明細 {} を処理中: {}", lineNumber, text)
 
         return try {
-            // === Edge層（非決定的処理） ===
-            // 1. 明細パース（Phase 2.1: Embabel Agentに移行）
-            val bankStatement = if (parserAgent != null) {
-                // Embabel Agentを使用してパース
-                logger.debug("Using Embabel Agent to parse bank statement")
-                parserAgent!!.parseBankStatement(text)
-            } else {
-                // フォールバック: ルールベースパーサー
-                logger.warn("BankStatementParserAgent not available, using SimpleReconciliationMatcher")
-                matcher.parseBankStatement(text)
-            }
-            logger.debug("パース成功: {}, ¥{}", bankStatement.payerName, bankStatement.amount)
-
-            // 2. 顧客検索
-            val customer = matcher.findMatchingCustomer(bankStatement.payerName)
-            logger.debug("顧客検索結果: {}", customer?.name ?: "見つからず")
-
-            // 3. 候補請求書の絞り込み
-            val candidates = matcher.findCandidateInvoices(bankStatement, customer)
-            logger.debug("候補請求書: {} 件", candidates.size)
-
-            // 4. マッチング提案生成
-            val proposalOutput = matcher.generateMatchProposal(
-                bankStatement,
-                candidates,
-                customer
-            )
-
-            logger.debug("提案生成: confidence={}, reasoning={}",
-                proposalOutput.result?.confidence,
-                proposalOutput.provenance.rawResponse
-            )
-
-            // 提案がない場合
-            val proposal = proposalOutput.result
-            if (proposal == null) {
-                return ReconciliationEvent.ValidationFailed(
-                    invoiceId = "N/A",
-                    bankStatementId = bankStatement.id,
-                    reason = ValidationFailureReason.INSUFFICIENT_INFORMATION,
-                    details = proposalOutput.provenance.rawResponse
-                )
+            // Phase 2.1: BankStatementParserAgent + Matcher
+            if (parserAgent != null) {
+                logger.info("Using BankStatementParserAgent (Phase 2.1)")
+                return processWithParserAgent(text, snapshotId, lineNumber)
             }
 
-            // === Core層（決定論的検証） ===
-            val reconciledAt = Instant.now()
-            val event = ReconciliationCore.calculateReconciliation(
-                proposal = proposal,
-                snapshotId = snapshotId,
-                reconciledAt = reconciledAt
-            )
-
-            logger.info("明細 {} 処理完了: {}", lineNumber, event::class.simpleName)
-            event
+            // Phase 1: フォールバック - ルールベースマッチャー
+            logger.warn("No Embabel Agent available, using rule-based matcher (Phase 1)")
+            processWithMatcher(text, snapshotId, lineNumber)
 
         } catch (e: IllegalArgumentException) {
             logger.error("明細 {} のパースエラー: {}", lineNumber, e.message)
@@ -188,5 +143,88 @@ class ReconciliationService(
                 details = "処理エラー: ${e.message}"
             )
         }
+    }
+
+    /**
+     * BankStatementParserAgent（Phase 2.1）を使用した処理
+     */
+    private fun processWithParserAgent(
+        text: String,
+        snapshotId: String,
+        lineNumber: Int
+    ): ReconciliationEvent {
+        // 1. 明細パース（Embabel Agent）
+        val bankStatement = parserAgent!!.parseBankStatement(text)
+        logger.debug("パース成功: {}, ¥{}", bankStatement.payerName, bankStatement.amount)
+
+        // 2-4. 顧客検索、候補絞り込み、提案生成（ルールベース）
+        return processMatchingPhase(bankStatement, snapshotId, lineNumber)
+    }
+
+    /**
+     * SimpleReconciliationMatcher（Phase 1）を使用した処理
+     */
+    private fun processWithMatcher(
+        text: String,
+        snapshotId: String,
+        lineNumber: Int
+    ): ReconciliationEvent {
+        // 1. 明細パース（ルールベース）
+        val bankStatement = matcher.parseBankStatement(text)
+        logger.debug("パース成功: {}, ¥{}", bankStatement.payerName, bankStatement.amount)
+
+        // 2-4. 顧客検索、候補絞り込み、提案生成
+        return processMatchingPhase(bankStatement, snapshotId, lineNumber)
+    }
+
+    /**
+     * マッチング処理フェーズ（顧客検索、候補絞り込み、提案生成、検証）
+     */
+    private fun processMatchingPhase(
+        bankStatement: BankStatement,
+        snapshotId: String,
+        lineNumber: Int
+    ): ReconciliationEvent {
+        // 2. 顧客検索
+        val customer = matcher.findMatchingCustomer(bankStatement.payerName)
+        logger.debug("顧客検索結果: {}", customer?.name ?: "見つからず")
+
+        // 3. 候補請求書の絞り込み
+        val candidates = matcher.findCandidateInvoices(bankStatement, customer)
+        logger.debug("候補請求書: {} 件", candidates.size)
+
+        // 4. マッチング提案生成
+        val proposalOutput = matcher.generateMatchProposal(
+            bankStatement,
+            candidates,
+            customer
+        )
+
+        logger.debug("提案生成: confidence={}, reasoning={}",
+            proposalOutput.result?.confidence,
+            proposalOutput.provenance.rawResponse
+        )
+
+        // 提案がない場合
+        val proposal = proposalOutput.result
+        if (proposal == null) {
+            return ReconciliationEvent.ValidationFailed(
+                invoiceId = "N/A",
+                bankStatementId = bankStatement.id,
+                reason = ValidationFailureReason.INSUFFICIENT_INFORMATION,
+                details = proposalOutput.provenance.rawResponse
+            )
+        }
+
+        // === Core層（決定論的検証） ===
+        val reconciledAt = Instant.now()
+        val event = ReconciliationCore.calculateReconciliation(
+            proposal = proposal,
+            snapshotId = snapshotId,
+            reconciledAt = reconciledAt
+        )
+
+        logger.info("明細 {} 処理完了: {}", lineNumber, event::class.simpleName)
+        return event
     }
 }
